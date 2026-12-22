@@ -1,0 +1,62 @@
+name: Ensemble Plugin Release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan-and-release:
+    name: Behavioral & Static Safety Scan
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Ensemble Plugin Behavioral & Static Safety Scan
+        id: plugin_scan
+        uses: Ensemble-by-MizProject/ensemble-plugin-scan-ci@v1
+        with:
+          plugin-file: "plugins/ao3_pacing_coach.er"
+          manifest-file: "plugin-manifest.json"
+          output-dir: "dist/plugin-release"
+          fail-on-warning: "false"
+          strict-manifest: "true"
+
+      - name: Upload Behavioral Audit Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-audit-${{ steps.plugin_scan.outputs.plugin-id }}-${{ steps.plugin_scan.outputs.version }}
+          path: dist/plugin-release/
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: >-
+          startsWith(github.ref, 'refs/tags/v') &&
+          (steps.plugin_scan.outputs.verdict == 'PASS' || steps.plugin_scan.outputs.verdict == 'WARN')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+          EXPECTED_TAG: v${{ steps.plugin_scan.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "${TAG_NAME}" != "${EXPECTED_TAG}" ]; then
+            echo "::error::Release tag ${TAG_NAME} does not match manifest version ${EXPECTED_TAG}."
+            exit 1
+          fi
+          gh release create "${TAG_NAME}" \
+            plugins/ao3_pacing_coach.er \
+            plugin-manifest.json \
+            dist/plugin-release/behavioral-audit-report.json \
+            dist/plugin-release/SHA256SUMS.txt \
+            --title "${TAG_NAME}" \
+            --notes-file dist/plugin-release/verdict-summary.md
