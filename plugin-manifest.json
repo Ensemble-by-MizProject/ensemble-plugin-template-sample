@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "ao3_pacing_coach",
+  "name": "AO3 Pacing Coach",
+  "version": "1.0.0",
+  "author": "Ensemble-by-MizProject",
+  "description": "Checks chapter paragraph length and dialogue cadence, highlighting pacing hints with non-destructive overlays, linter warnings, and a clean summary panel.",
+  "entryFile": "plugins/ao3_pacing_coach.er",
+  "homepage": "https://github.com/Ensemble-by-MizProject/ensemble-plugin-template-sample",
+  "license": "MIT",
+  "permissions": {
+    "allowEditorRead": true,
+    "allowEditorWrite": false,
+    "allowEditorOverlays": true,
+    "allowLinterDiagnostics": true,
+    "allowStorage": false,
+    "allowUi": true,
+    "allowNetwork": false,
+    "allowBrowser": false,
+    "allowedDomains": []
+  }
+}

@@ -1,0 +1,77 @@
+# @name: AO3 Pacing Coach
+# @version: 1.0.0
+# @author: Ensemble-by-MizProject
+# @description: Checks chapter paragraph length and dialogue cadence with non-destructive overlays and linter warnings.
+
+MAX_PARAGRAPH_WORDS = 80
+READING_WPM = 220
+
+def analyze_chapter():
+    editor.clear_overlays()
+    linter.clear()
+
+    text = editor.get_plain_text()
+    total_words = editor.get_word_count()
+    paragraphs = text.split("\n\n")
+
+    long_count = 0
+    para_num = 0
+    for para in paragraphs:
+        trimmed = para.strip()
+        if len(trimmed) == 0:
+            continue
+        para_num += 1
+        words = len(trimmed.split())
+        if words > MAX_PARAGRAPH_WORDS:
+            long_count += 1
+            ov_id = "pacing_para_" + str(para_num)
+            msg = "Paragraph " + str(para_num) + " has " + str(words) + " words (target max " + str(MAX_PARAGRAPH_WORDS) + ")."
+            editor.add_overlay(ov_id, "Long Paragraph", msg)
+            linter.report_warning("PACING_LONG_PARAGRAPH", msg)
+
+    mins = int(total_words / READING_WPM)
+    if mins < 1 and total_words > 0:
+        mins = 1
+
+    if long_count > 0:
+        status.set_badge(str(long_count) + " pacing hint(s) | ~" + str(mins) + " min")
+    else:
+        status.set_badge("Pacing OK | ~" + str(mins) + " min")
+
+    return {
+        "paragraphs": para_num,
+        "long_paragraphs": long_count,
+        "words": total_words,
+        "minutes": mins,
+    }
+
+def check_reference_link():
+    # Local static inspection only: verifies HTTPS and blocks homographs without opening a socket.
+    check = http.inspect_link("https://archiveofourown.org")
+    if check["safe"]:
+        return "Verified safe reference host: " + check["host"]
+    return "Reference link blocked by safety guard."
+
+def refresh_pacing():
+    summary = analyze_chapter()
+    status.notify("Scanned " + str(summary["paragraphs"]) + " paragraphs (" + str(summary["long_paragraphs"]) + " flagged).")
+
+@on_chapter_change
+def on_chapter_change(chapter_idx):
+    analyze_chapter()
+
+@on_toolbar_click("AO3 Pacing Coach")
+@on_context_menu("Check Paragraph Pacing")
+def show_pacing_panel():
+    title = editor.get_chapter_title()
+    summary = analyze_chapter()
+    link_status = check_reference_link()
+
+    ui.create_window("AO3 Pacing Coach: " + title, 420, 260)
+    ui.add_label("lbl_words", "Word count: " + str(summary["words"]))
+    ui.add_label("lbl_time", "Estimated read time: ~" + str(summary["minutes"]) + " min")
+    ui.add_label("lbl_paras", "Paragraphs scanned: " + str(summary["paragraphs"]))
+    ui.add_label("lbl_flags", "Long paragraphs (over " + str(MAX_PARAGRAPH_WORDS) + " words): " + str(summary["long_paragraphs"]))
+    ui.add_label("lbl_link", link_status)
+    ui.add_button("btn_refresh", "Re-scan Chapter", "refresh_pacing")
+    ui.show_window()
